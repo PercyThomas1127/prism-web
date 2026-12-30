@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Prism Web (dev spike)</title>
+		<script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+		<style>
+			:root {
+				--bg: #16161a;
+				--panel: #202026;
+				--text: #e6e6ea;
+				--muted: #9a9aa6;
+				--accent: #7f9cf5;
+				--error: #f78b8b;
+			}
+			* { box-sizing: border-box; }
+			[hidden] { display: none !important; }
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--text);
+				font: 14px/1.45 system-ui, sans-serif;
+			}
+			main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+			h1 { font-size: 20px; margin: 0 0 4px; }
+			.sub { color: var(--muted); margin: 0 0 20px; }
+			#controls {
+				background: var(--panel);
+				border-radius: 8px;
+				padding: 16px;
+				display: grid;
+				gap: 12px;
+				grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+				align-items: end;
+			}
+			label { display: grid; gap: 4px; color: var(--muted); }
+			label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+			input[type='text'], select {
+				background: var(--bg);
+				color: var(--text);
+				border: 1px solid #3a3a44;
+				border-radius: 6px;
+				padding: 7px 8px;
+				font: inherit;
+			}
+			button {
+				background: var(--accent);
+				color: #10121a;
+				border: 0;
+				border-radius: 6px;
+				padding: 9px 14px;
+				font: inherit;
+				font-weight: 600;
+				cursor: pointer;
+			}
+			button:disabled { opacity: 0.5; cursor: default; }
+			button.secondary { background: transparent; color: var(--text); border: 1px solid #3a3a44; }
+			.account { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+			.note { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin: 0; }
+			#progress { width: 100%; margin-top: 16px; }
+			#progress-label { color: var(--muted); font-size: 12px; }
+			#display { width: 854px; max-width: 100%; aspect-ratio: 854 / 480; margin-top: 16px; background: #000; overflow: hidden; }
+			/* LWJGL 2 centres its window on the reported desktop mode (1024x768 in
+			   CheerpJ), not on our display. Pin the game window to the top-left. */
+			#display .cjWindow { left: 0 !important; top: 0 !important; }
+			#log {
+				margin-top: 16px;
+				background: var(--panel);
+				border-radius: 8px;
+				padding: 10px 12px;
+				max-height: 220px;
+				overflow: auto;
+				font: 12px/1.5 ui-monospace, monospace;
+				white-space: pre-wrap;
+			}
+			.log-error { color: var(--error); }
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Prism Web</h1>
+			<p class="sub">Dev spike: launch Minecraft: Java Edition from Mojang's own files, in the browser.</p>
+
+			<div id="controls">
+				<label>Version <select id="version"></select></label>
+				<div class="account">
+					<span id="account"></span>
+					<button id="signin" type="button" hidden>Sign in with Microsoft</button>
+					<button id="signout" type="button" class="secondary" hidden>Sign out</button>
+				</div>
+				<label id="username-row">Username (offline dev mode, localhost only) <input id="username" type="text" value="Player" maxlength="16" /></label>
+				<label class="check"><input id="snapshots" type="checkbox" /> Show snapshots</label>
+				<label class="check"><input id="sounds" type="checkbox" /> Download sounds (100–700 MB, by version)</label>
+				<label class="check"><input id="wasmgc" type="checkbox" /> WasmGC engine (experimental)</label>
+				<button id="launch">Install &amp; launch</button>
+				<p class="note">
+					Files come from Mojang's servers and stay in this browser's storage. By launching you accept the
+					<a href="https://www.minecraft.net/eula" target="_blank" rel="noopener" style="color: var(--accent)">Minecraft EULA</a>.
+					Runs on <a href="https://cheerpj.com" target="_blank" rel="noopener" style="color: var(--accent)">CheerpJ</a> (Built with CheerpJ).
+				</p>
+			</div>
+
+			<progress id="progress" hidden></progress>
+			<div id="progress-label"></div>
+			<div id="display" hidden></div>
+			<div id="log"></div>
+		</main>
+		<script type="module" src="/js/main.js"></script>
+	</body>
+</html>

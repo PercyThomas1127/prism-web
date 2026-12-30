@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Signing in…</title>
+		<style>
+			body { margin: 0; background: #16161a; color: #e6e6ea; font: 14px system-ui, sans-serif; display: grid; place-items: center; height: 100vh; }
+		</style>
+	</head>
+	<body>
+		<p id="msg">Finishing sign-in…</p>
+		<script>
+			// OAuth redirect target: hand the code back to the launcher window, then close.
+			const q = new URLSearchParams(location.search);
+			if (window.opener) {
+				window.opener.postMessage(
+					{
+						type: 'prism-web-auth',
+						code: q.get('code'),
+						state: q.get('state'),
+						error: q.get('error'),
+						description: q.get('error_description')
+					},
+					location.origin
+				);
+				window.close();
+			} else {
+				document.getElementById('msg').textContent = 'You can close this window.';
+			}
+		</script>
+	</body>
+</html>

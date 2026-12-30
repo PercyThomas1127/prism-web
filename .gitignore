@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# Fetched by scripts/fetch-wasm-libs.sh (not redistributed here, see THIRD_PARTY_NOTICES.md)
+web/wasm-libs/
