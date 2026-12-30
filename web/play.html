@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Minecraft</title>
+		<script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+		<style>
+			:root { --bg: #0f0f12; --panel: #1b1b21; --text: #e6e6ea; --muted: #9a9aa6; --accent: #7f9cf5; --error: #f78b8b; }
+			* { box-sizing: border-box; }
+			[hidden] { display: none !important; }
+			html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; overflow: hidden; }
+			#display { position: fixed; inset: 0; background: #000; }
+			/* LWJGL centres its window on the reported desktop mode, not our display. */
+			#display .cjWindow { left: 0 !important; top: 0 !important; }
+			#loading { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; }
+			.card { width: min(560px, 100%); background: var(--panel); border-radius: 10px; padding: 20px; }
+			h1 { font-size: 18px; margin: 0 0 4px; }
+			.sub { color: var(--muted); margin: 0 0 14px; }
+			progress { width: 100%; height: 10px; }
+			#progress-label { color: var(--muted); font-size: 12px; min-height: 18px; }
+			#log { margin-top: 10px; max-height: 240px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+			.log-error { color: var(--error); }
+			.foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
+			.foot a { color: var(--accent); }
+		</style>
+	</head>
+	<body>
+		<div id="loading">
+			<div class="card">
+				<h1 id="title">Starting…</h1>
+				<p class="sub" id="subtitle"></p>
+				<progress id="progress" hidden></progress>
+				<div id="progress-label"></div>
+				<div id="log"></div>
+				<p class="foot">
+					Game files come from Mojang and stay in this browser. Runs on
+					<a href="https://cheerpj.com" target="_blank" rel="noopener">CheerpJ</a> (Built with CheerpJ).
+				</p>
+			</div>
+		</div>
+		<div id="display" hidden></div>
+		<script type="module" src="/js/play.js"></script>
+	</body>
+</html>

@@ -104,15 +104,13 @@ MSA (auth code + PKCE, popup) → Xbox Live → XSTS → `login_with_xbox` → e
 - The refresh token sits in `localStorage` for this origin. That's fine for a dev tool; a
   hosted build should reconsider.
 
-**Setup (not done, needs you):**
-1. Register an app in Azure (Entra ID → App registrations): *Personal Microsoft accounts
-   only*, platform **Single-page application**, redirect URI `http://localhost:8000/auth.html`.
+**Setup:** the repo's `web/js/config.js` contains this project's Azure app ID, which Mojang
+has approved for Minecraft services. Running your own fork or domain? Register your own app:
+1. Azure (Entra ID → App registrations): *Personal Microsoft accounts only*, platform
+   **Single-page application**, redirect URI `<your origin>/auth.html`.
 2. Put its Application (client) ID in `web/js/config.js`.
-3. Ask Mojang to approve the ID for Minecraft services: https://aka.ms/mce-reviewappid.
-   Until then `login_with_xbox` returns 403, and the page says so.
-
-Untested end-to-end (no client ID yet). The relay has been checked against the live API
-(it passes Mojang's 401 for a bogus token through).
+3. Ask Mojang to approve the ID: https://aka.ms/mce-reviewappid. Until then
+   `login_with_xbox` returns 403, and the page says so.
 
 ### Still to do
 
@@ -139,25 +137,43 @@ Untested end-to-end (no client ID yet). The relay has been checked against the l
 - Headless Chromium uses the real GPU with `--use-angle=gl`; SwiftShader is several times
   slower.
 
+## Features
+
+- **Instances**: each is a version, an optional mod loader, a mod list and settings
+  (engine, Java runtime, sounds, extra JVM properties and game arguments). Copy and delete.
+- **Version picker** with release/snapshot/alpha-beta filters and a compatibility note per version.
+- **Fabric** loader profiles from meta.fabricmc.net, merged over the vanilla version.
+- **Mods from Modrinth**: search filtered by game version and loader, required dependencies
+  added automatically, enable/disable, update check. Jars are cached by SHA-1 in
+  `/files/mods-cache/` and passed to Fabric with `-Dfabric.addMods`.
+- **The game opens in its own tab** (`about:blank` by default, or a normal tab in Settings),
+  full window. CheerpJ can only start once per page, so the launcher never starts it; the game
+  page installs and runs.
+- **Accounts**: Microsoft sign-in, or offline dev mode on localhost.
+
+Tested: a Fabric 1.20.1 instance with Sodium (plus its bundled Fabric API modules) reaches
+the title screen in the browser.
+
 ## Layout
 
 ```
-server.py            dev server: static + Range, pass-through relay, /log
-web/index.html       UI
-web/js/meta.js       manifest / version JSON / rules / argument templating
-web/js/runtime.js    version → CheerpJ Java version + wasm natives
-web/js/install.js    download plan, SHA-1 check, write into CheerpJ /files/
-web/js/main.js       wiring, identity (account / demo / offline), launch
-web/js/auth.js       Microsoft → Xbox → Minecraft sign-in
-web/js/config.js     msaClientId
-web/auth.html        OAuth redirect target (popup)
-web/lwjgl/           LWJGL 2.9.3 jars
-web/wasm-libs/       prebuilt WebAssembly natives (CheerpJ 5.1), fetched, not committed
-scripts/             fetch-wasm-libs.sh
+server.py              dev server: static + Range, pass-through relay, /log
+scripts/               fetch-wasm-libs.sh
+web/index.html         launcher UI (app.css, js/app.js)
+web/play.html          game page (js/play.js)
+web/auth.html          OAuth redirect target (popup)
+web/js/store.js        instances + settings (localStorage)
+web/js/launch.js       identity, loader, engine, install, run
+web/js/meta.js         Mojang manifest / version JSON / rules / arguments
+web/js/runtime.js      version → engine, CheerpJ Java version, wasm natives
+web/js/install.js      download plan, SHA-1 check, writes into CheerpJ /files/
+web/js/loaders.js      Fabric
+web/js/modrinth.js     Modrinth search, dependency resolution, updates
+web/js/auth.js         Microsoft → Xbox → Minecraft sign-in
+web/js/config.js       msaClientId
+web/lwjgl/             LWJGL 2.9.3 jars
+web/wasm-libs/         WebAssembly natives (fetched, not committed)
 ```
-
-CheerpJ is free for personal and non-commercial open-source use with a "Built with
-CheerpJ" credit, loaded from their CDN. See https://cheerpj.com/licensing/.
 
 ## License
 

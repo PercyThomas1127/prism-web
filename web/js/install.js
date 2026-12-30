@@ -56,14 +56,15 @@ export const LAYOUT = {
 	libraries: '/files/libraries',
 	assets: '/files/assets',
 	versions: '/files/versions',
-	instances: '/files/instances'
+	instances: '/files/instances',
+	mods: '/files/mods-cache'
 };
 
 /**
  * Builds the list of files to fetch and the classpath, like Prism's
  * LaunchProfile + library resolution.
  */
-export async function plan(version, runtime, { sounds }) {
+export async function plan(version, runtime, { sounds, mods = [] }) {
 	const tasks = [];
 	const classpath = [...runtime.extraJars];
 
@@ -105,9 +106,20 @@ export async function plan(version, runtime, { sounds }) {
 		});
 	}
 
+	// Mods: cached by SHA-1 so versions never collide and switching mods on or
+	// off needs no deletes; Fabric is pointed at them with fabric.addMods.
+	const modPaths = [];
+	for (const m of mods) {
+		if (!m.enabled) continue;
+		const path = `${LAYOUT.mods}/${m.sha1}/${m.filename}`;
+		tasks.push({ url: m.url, path, sha1: m.sha1, size: m.size });
+		modPaths.push(path);
+	}
+
 	return {
 		tasks,
 		classpath,
+		modPaths,
 		assetIndex: { path: `${LAYOUT.assets}/indexes/${version.assetIndex.id}.json`, bytes: indexBytes },
 		skippedSounds
 	};

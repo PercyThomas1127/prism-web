@@ -54,6 +54,7 @@ export function pickRuntime(version, { wasmGC = false } = {}) {
 		// in place of Mojang's 2.9.4 nightly.
 		return {
 			...base,
+			lwjgl: 2,
 			label: `LWJGL ${core.v} → 2.9.3 (wasm) + gl4es`,
 			// LWJGL 2's AL.create() tokenizes java.library.path (NPE if unset), keeps
 			// the entries where File.exists(<dir>/libopenal.so), then dlopen()s that
@@ -82,6 +83,7 @@ export function pickRuntime(version, { wasmGC = false } = {}) {
 		if (!pick) return { ...base, ok: false, reason: `No WebAssembly build for LWJGL ${core.v}` };
 		return {
 			...base,
+			lwjgl: 3,
 			label: `LWJGL ${core.v} → ${pick[0]} natives (wasm) + cheerpj-gl3`,
 			libraries: lwjgl3Natives(pick[0], pick[1], modules),
 			javaProperties: [
@@ -98,4 +100,23 @@ export function pickRuntime(version, { wasmGC = false } = {}) {
 	}
 
 	return { ...base, ok: false, reason: `Unrecognised LWJGL version ${core.v}` };
+}
+
+/**
+ * The engine a version should use when the instance says "auto". Tested:
+ * LWJGL 2 versions stall after the texture atlas on WasmGC but reach the
+ * menu on the default engine; LWJGL 3 versions need WasmGC (as upstream's
+ * examples use it).
+ */
+export function autoEngine(version) {
+	return pickRuntime(version).lwjgl === 3 ? 'wasmgc' : 'default';
+}
+
+/** Short compatibility summary for the UI. */
+export function compatibility(version) {
+	const rt = pickRuntime(version);
+	if (!rt.ok) return { ok: false, level: 'bad', text: rt.reason };
+	if (rt.lwjgl === 2)
+		return { ok: true, level: 'warn', text: 'LWJGL 2: menus work; worlds crash on entry (CheerpJ JIT bug); no sound' };
+	return { ok: true, level: 'warn', text: 'LWJGL 3 (WasmGC): menus work; world generation is very slow (single core)' };
 }
