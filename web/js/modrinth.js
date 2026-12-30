@@ -10,6 +10,12 @@ async function get(path) {
 	return r.json();
 }
 
+// Mods tested and known not to work on CheerpJ, by Modrinth project ID.
+export const KNOWN_BROKEN = {
+	AANobbMI: "Crashes on entering a world: Sodium needs glBindFragDataLocation, which CheerpJ's OpenGL layer (and WebGL) lacks",
+	YL57xq9U: 'Needs Sodium, which crashes on entering a world in the browser'
+};
+
 const q = (v) => encodeURIComponent(JSON.stringify(v));
 
 /** Search mods compatible with a game version + loader. */

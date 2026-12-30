@@ -5,7 +5,8 @@
 
 import { gameArguments, getManifest, getVersion } from './meta.js';
 import { autoEngine, pickRuntime } from './runtime.js';
-import { LAYOUT, install, mkdirs, plan, storageInfo } from './install.js';
+import { LAYOUT, install, mkdirs, plan, readFile, storageInfo, writeFile } from './install.js';
+import { performanceOptions } from './options.js';
 import { currentAccount, dashedUUID } from './auth.js';
 import { applyFabric } from './loaders.js';
 import { getSettings, parseJvmProps } from './store.js';
@@ -77,6 +78,7 @@ export async function launchInstance(inst, ui) {
 
 	const javaProperties = [...runtime.javaProperties, ...(version.loader?.jvmProps ?? []), ...parseJvmProps(inst.jvmProps)];
 	if (p.modPaths.length) javaProperties.push(`fabric.addMods=${p.modPaths.join(':')}`);
+	const mainClass = version.mainClass;
 
 	await cheerpjInit({ version: runtime.java, wasmGC, enableX11: true, libraries: runtime.libraries, javaProperties, status: 'none' });
 
@@ -93,6 +95,10 @@ export async function launchInstance(inst, ui) {
 
 	const gameDir = `${LAYOUT.instances}/${inst.id}`;
 	await mkdirs(gameDir);
+	if (inst.perfDefaults && !(await readFile(`${gameDir}/options.txt`))) {
+		await writeFile(`${gameDir}/options.txt`, new TextEncoder().encode(performanceOptions(runtime)));
+		log('First launch: wrote browser-friendly game options (render distance 2, fast graphics, 30 fps cap)');
+	}
 	const vars = {
 		auth_player_name: who.name,
 		version_name: inst.version,
@@ -118,6 +124,6 @@ export async function launchInstance(inst, ui) {
 	const h = ui.display.clientHeight;
 	await cheerpjCreateDisplay(w, h, ui.display);
 	args.push('--width', String(w), '--height', String(h));
-	log(`Launching ${version.mainClass}`);
-	return cheerpjRunMain(version.mainClass, p.classpath.join(':'), ...args);
+	log(`Launching ${mainClass}`);
+	return cheerpjRunMain(mainClass, p.classpath.join(':'), ...args);
 }

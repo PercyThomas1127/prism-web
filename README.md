@@ -39,17 +39,20 @@ python3 server.py              # http://localhost:8000
 Open it in Firefox ≥ 153 or Chrome ≥ 137, pick a version and click **Install & launch**.
 For automation, use query parameters: `?version=1.8.9&user=Dev&auto=1&wasmgc=0&sounds=0`.
 
-## Status (2026-12-27, CheerpJ 5.1)
+## Status (2026-12-30, CheerpJ 5.1)
 
 Tested in headless Chromium 161 on an M1 GPU (`--use-angle=gl`), clicking through to a new
-singleplayer world.
+singleplayer world. Times are from launch, with files already downloaded.
 
 | Version | Engine | Menu | World | Notes |
 | --- | --- | --- | --- | --- |
+| **1.21.11** | WasmGC | ✅ ~55 s | ✅ **playable**: ~2 min to load, ~27 fps standing, ~20 fps walking | render distance 2; no sound |
+| 1.21.11 + Fabric | WasmGC | ✅ ~70 s | ⚠️ joins with Sodium + Lithium + FerriteCore, then Sodium crashes on the first frame | Lithium/FerriteCore alone untested in-world |
+| 1.20.1 | WasmGC | ✅ ~60 s | ⏳ spawn generation stalls at 2 % | pre-1.20.5 spawn area is 441 chunks |
 | 1.8.9 | default | ✅ ~100 s | ❌ crashes ~14 s after join | NPE in `EntityRenderer`; CheerpJ JIT failures |
 | 1.12.2 | default | ✅ ~90 s | ⚠️ joins, HUD/sky render, no terrain, then the same NPE | |
 | 1.8.9 / 1.12.2 | WasmGC | ❌ stalls after texture atlas (>10 min) | | |
-| 1.20.1 | WasmGC | ✅ ~60 s | ⏳ server runs (JFR fix), spawn gen at 2 % after 5+ min | single core |
+| 26.1–26.2 | WasmGC | untested | | Java 25, LWJGL 3.4.1 |
 | 26.3+ | | refused | | LWJGL SDL has no WASM build |
 
 So the version decides the engine: **LWJGL 2 (≤1.12.2) → default engine, LWJGL 3 (1.13+) →
@@ -71,8 +74,22 @@ WasmGC**. The upstream examples use WasmGC for LWJGL 3 too.
    the module without JFR. The launcher now sets `jdk.module.limitmods` (= `--limit-modules`)
    to a set without `jdk.jfr`. The game isn't modified.
 3. **Performance ceiling.** CheerpJ runs all Java threads on the page's one JS thread. The
-   browser sat at exactly 100 % of one core during 1.20.1 spawn generation. Modern worldgen
-   is built for many cores, so this is the main barrier for 1.18+.
+   browser sits at exactly 100 % of one core while a world loads.
+   - **1.20.5+ is what makes worlds usable.** Before 1.20.5 the integrated server prepares
+     a 21×21-chunk spawn area before you can play; 1.20.5 shrank it to a handful of
+     chunks. 1.21.11 joins in ~2 min; 1.20.1 never gets past a few percent.
+   - The ~2 min is the same for new and saved worlds (123 s ± 1 s in five runs) and is
+     real CPU work, not a timeout: the CPU profile is busy CheerpJ-compiled Java with no
+     idle time or network. `max.bg.threads=1` and Lithium don't change it. CheerpJ can't
+     sample other threads' stacks (`getStackTrace()` returns nothing), and compiled
+     methods appear as `J_<hex>` in the browser profiler, so finding the hot code needs
+     another approach.
+   - **Sodium crashes** on the first in-world frame: `cheerpj-gl3: glBindFragDataLocation is
+     not implemented` (WebGL2 has no equivalent). Iris needs Sodium. The launcher warns
+     before adding either.
+   - First launch writes an `options.txt` tuned for the browser (render distance 2, fast
+     graphics, no clouds, 30 fps cap, onboarding screens skipped), unless the instance
+     setting is off or the file already exists.
 4. **Sound.**
    - LWJGL 2, default engine: CheerpJ's WasmJIT can't compile `libopenal.so`
      (`WasmJIT: Opcode a6`, `f64.copysign`) and the sound thread hangs, so OpenAL isn't
@@ -85,9 +102,16 @@ WasmGC**. The upstream examples use WasmGC for LWJGL 3 too.
    `entity_outline` fail to compile. The game copes.
 6. **"Modded" / "Jar signature invalidated"** in the title and crash reports: CheerpJ
    doesn't verify jar signatures. The jar *is* unmodified (SHA-1 checked).
-7. **Install stall (open).** A 1.20.1 install with sounds (735 MB, 3,645 files) stopped at
-   3,457 files with no error. It wasn't quota (10.7 GB available). Not reproduced without
-   sounds. Writes now report short writes and the page logs the storage estimate.
+7. **Install stall: likely fixed.** A 1.20.1 install with sounds (735 MB, 3,645 files) once
+   stopped at 3,457 files with no error. Downloads had no timeout, so one hung request
+   blocked the install forever. Each download now aborts after 30 s without data and
+   retries up to 4 times; progress is saved every 5 s, so a reload resumes; duplicate
+   asset paths are written once.
+8. **Game HTTP calls go through `fetch()`.** CheerpJ turns the game's Java HTTP requests into
+   browser `fetch()` calls, so hosts without CORS headers were blocked: profile lookups
+   (skins) on `sessionserver.mojang.com` and chat keys / player attributes on
+   `api.minecraftservices.com`. `js/game-net.js` rewrites those two to the relay before
+   CheerpJ loads. Realms (`pc.realms.minecraft.net`) is still blocked.
 
 ## Accounts
 
@@ -115,12 +139,12 @@ has approved for Minecraft services. Running your own fork or domain? Register y
 ### Still to do
 
 - Report the JIT failures, with a minimal repro, to Leaning Tech (Discord).
-- Retry 1.20.1 world gen in a real browser, and try 1.21.x and 26.2 (WasmGC).
+- Find what the ~2 min world load spends its time on, and try 26.1/26.2.
+- Sound on LWJGL 3 in a real browser tab.
+- Report the Sodium `glBindFragDataLocation` gap to Leaning Tech.
 - **Multiplayer** needs a WebSocket↔TCP relay or CheerpJ's Tailscale networking.
-  Authenticated joins also need `sessionserver.mojang.com`, which has no CORS, from inside
-  the game's own Java HTTP calls.
-- Launcher features to port from Prism: instances, Fabric/Quilt (`meta.prismlauncher.org`),
-  Modrinth search (CORS-friendly), `.mrpack` import.
+  The session-server join call is already relayed.
+- Launcher features still to port from Prism: Quilt, `.mrpack` import.
 
 ### CheerpJ notes learned the hard way
 
@@ -151,8 +175,9 @@ has approved for Minecraft services. Running your own fork or domain? Register y
   page installs and runs.
 - **Accounts**: Microsoft sign-in, or offline dev mode on localhost.
 
-Tested: a Fabric 1.20.1 instance with Sodium (plus its bundled Fabric API modules) reaches
-the title screen in the browser.
+- **Browser-friendly first-launch options** (per-instance setting, on by default).
+- **Known-broken mod warnings** (currently Sodium and Iris).
+- **Resumable installs** with stall timeouts and retries.
 
 ## Layout
 
@@ -167,6 +192,8 @@ web/js/launch.js       identity, loader, engine, install, run
 web/js/meta.js         Mojang manifest / version JSON / rules / arguments
 web/js/runtime.js      version → engine, CheerpJ Java version, wasm natives
 web/js/install.js      download plan, SHA-1 check, writes into CheerpJ /files/
+web/js/options.js      first-launch options.txt
+web/js/game-net.js     routes the game's Mojang API calls through the relay
 web/js/loaders.js      Fabric
 web/js/modrinth.js     Modrinth search, dependency resolution, updates
 web/js/auth.js         Microsoft → Xbox → Minecraft sign-in

@@ -44,12 +44,13 @@ export function saveSettings(patch) {
 
 export const DEFAULT_INSTANCE = {
 	name: 'New instance',
-	version: '1.8.9',
+	version: '1.21.11',
 	loader: 'vanilla', // 'vanilla' | 'fabric'
 	loaderVersion: null, // Fabric loader version, null = latest stable
 	engine: 'auto', // 'auto' | 'default' | 'wasmgc'
 	java: 'auto', // 'auto' | 8 | 11 | 17 | 21 | 25
 	sounds: false,
+	perfDefaults: true, // write options.txt tuned for the browser on first launch
 	jvmProps: '', // extra -D properties, one per line (key=value)
 	gameArgs: '', // extra game arguments, space separated
 	mods: [], // see modrinth.js modEntry()

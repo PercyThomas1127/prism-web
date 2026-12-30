@@ -4,7 +4,7 @@
 import { getManifest, getVersion } from './meta.js';
 import { compatibility } from './runtime.js';
 import { fabricLoaderVersions } from './loaders.js';
-import { applyUpdate, checkUpdates, resolveMod, searchMods } from './modrinth.js';
+import { KNOWN_BROKEN, applyUpdate, checkUpdates, resolveMod, searchMods } from './modrinth.js';
 import { isConfigured, loadAccount, signIn, signOut } from './auth.js';
 import {
 	createInstance,
@@ -238,14 +238,17 @@ const newPicker = versionPicker({
 });
 $('new-name').addEventListener('input', (e) => (e.target.dataset.touched = '1'));
 
+// Newest version tested end to end (world loads, playable frame rate).
+const RECOMMENDED_VERSION = '1.21.11';
+
 function openNew() {
 	if (!manifest) return toast('Still loading the version list…');
 	$('new-name').value = '';
 	delete $('new-name').dataset.touched;
 	$('new-snapshots').checked = getSettings().showSnapshots;
-	newPicker.set('1.8.9');
-	$('new-name').value = '1.8.9';
-	describeVersion('1.8.9', $('new-compat'), $('new-fabric'), $('new-fabric-note'));
+	newPicker.set(RECOMMENDED_VERSION);
+	$('new-name').value = RECOMMENDED_VERSION;
+	describeVersion(RECOMMENDED_VERSION, $('new-compat'), $('new-fabric'), $('new-fabric-note'));
 	document.querySelector('input[name="new-loader"][value="vanilla"]').checked = true;
 	$('dlg-new').showModal();
 }
@@ -312,6 +315,7 @@ function openEdit(id, tab = 'version') {
 	$('ed-engine').value = inst.engine;
 	$('ed-java').value = String(inst.java);
 	$('ed-sounds').checked = inst.sounds;
+	$('ed-perf').checked = inst.perfDefaults !== false;
 	$('ed-jvm').value = inst.jvmProps;
 	$('ed-args').value = inst.gameArgs;
 	refreshLoader();
@@ -340,6 +344,7 @@ $('ed-loader-version').addEventListener('change', (e) => save({ loaderVersion: e
 $('ed-engine').addEventListener('change', (e) => save({ engine: e.target.value }));
 $('ed-java').addEventListener('change', (e) => save({ java: e.target.value === 'auto' ? 'auto' : Number(e.target.value) }));
 $('ed-sounds').addEventListener('change', (e) => save({ sounds: e.target.checked }));
+$('ed-perf').addEventListener('change', (e) => save({ perfDefaults: e.target.checked }));
 $('ed-jvm').addEventListener('change', (e) => save({ jvmProps: e.target.value }));
 $('ed-args').addEventListener('change', (e) => save({ gameArgs: e.target.value }));
 
@@ -357,7 +362,8 @@ function modRow(m, actions) {
 			'div',
 			{},
 			el('div', { class: 't' }, m.title, m.versionNumber ? el('span', { class: 'muted small' }, `  ${m.versionNumber}`) : null),
-			el('div', { class: 'd' }, m.dependencyOf ? `Required by ${m.dependencyOf}` : (m.description ?? m.filename ?? ''))
+			el('div', { class: 'd' }, m.dependencyOf ? `Required by ${m.dependencyOf}` : (m.description ?? m.filename ?? '')),
+			KNOWN_BROKEN[m.projectId] ? el('div', { class: 'broken' }, `⚠ ${KNOWN_BROKEN[m.projectId]}`) : null
 		),
 		el('div', { class: 'acts' }, ...actions)
 	);
@@ -399,6 +405,7 @@ function removeMod(pid) {
 
 async function addMod(hit, btn) {
 	const inst = edit();
+	if (KNOWN_BROKEN[hit.projectId] && !confirm(`${hit.title} is known not to work in the browser:\n\n${KNOWN_BROKEN[hit.projectId]}\n\nAdd it anyway?`)) return;
 	btn.disabled = true;
 	btn.textContent = 'Adding…';
 	try {

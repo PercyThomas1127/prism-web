@@ -129,7 +129,6 @@ export async function plan(version, runtime, { sounds, mods = [] }) {
 
 const STATE_PATH = '/files/prism-web-installed.json';
 
-/** Runs the plan with a small download pool. Files already verified are skipped. */
 /** Asks the browser not to evict our storage, and reports the quota. */
 export async function storageInfo() {
 	if (!navigator.storage?.estimate) return null;
@@ -138,32 +137,93 @@ export async function storageInfo() {
 	return { usage, quota, persisted };
 }
 
+// A request that makes no progress for this long is abandoned and retried.
+const STALL_MS = 30000;
+const RETRIES = 4;
+
+async function fetchBytes(url) {
+	const ctl = new AbortController();
+	let timer = setTimeout(() => ctl.abort(), STALL_MS);
+	try {
+		const r = await fetch(viaRelay(url), { signal: ctl.signal });
+		if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} for ${url}`), { fatal: r.status === 404 });
+		// Read in chunks so a stalled body is caught too, not just a slow start.
+		const reader = r.body.getReader();
+		const chunks = [];
+		let n = 0;
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			chunks.push(value);
+			n += value.length;
+			clearTimeout(timer);
+			timer = setTimeout(() => ctl.abort(), STALL_MS);
+		}
+		const out = new Uint8Array(n);
+		let o = 0;
+		for (const c of chunks) out.set(c, (o += c.length) - c.length);
+		return out;
+	} catch (e) {
+		if (e.name === 'AbortError') throw new Error(`download stalled: ${url}`);
+		throw e;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function fetchVerified(t) {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			const bytes = await fetchBytes(t.url);
+			if (t.sha1 && (await sha1(bytes)) !== t.sha1) throw new Error(`SHA-1 mismatch for ${t.url}`);
+			return bytes;
+		} catch (e) {
+			if (e.fatal || attempt > RETRIES) throw e;
+			await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+		}
+	}
+}
+
+/**
+ * Runs the plan with a small download pool. Files already verified are
+ * skipped; progress is saved as it goes, so an interrupted install resumes.
+ */
 export async function install(p, onProgress) {
 	const state = JSON.parse(new TextDecoder().decode((await readFile(STATE_PATH)) ?? new TextEncoder().encode('{}')));
-	const todo = p.tasks.filter((t) => !t.sha1 || state[t.path] !== t.sha1);
+	// The asset index can list the same object under several names.
+	const unique = [...new Map(p.tasks.map((t) => [t.path, t])).values()];
+	const todo = unique.filter((t) => !t.sha1 || state[t.path] !== t.sha1);
 	const total = todo.reduce((s, t) => s + (t.size || 0), 0);
 	let done = 0;
 	let files = 0;
+	let failed = null;
+	let lastSave = Date.now();
+	const saveState = () => writeFile(STATE_PATH, new TextEncoder().encode(JSON.stringify(state)));
 
 	await writeFile(p.assetIndex.path, p.assetIndex.bytes);
 
 	const queue = [...todo];
 	async function worker() {
-		while (queue.length) {
+		while (queue.length && !failed) {
 			const t = queue.shift();
-			const r = await fetch(viaRelay(t.url));
-			if (!r.ok) throw new Error(`HTTP ${r.status} for ${t.url}`);
-			const bytes = new Uint8Array(await r.arrayBuffer());
-			const got = await sha1(bytes);
-			if (t.sha1 && got !== t.sha1) throw new Error(`SHA-1 mismatch for ${t.url}`);
-			await writeFile(t.path, bytes);
-			state[t.path] = t.sha1;
-			done += t.size || bytes.length;
-			files++;
-			onProgress({ done, total, files, count: todo.length, current: t.path });
+			try {
+				const bytes = await fetchVerified(t);
+				await writeFile(t.path, bytes);
+				state[t.path] = t.sha1;
+				done += t.size || bytes.length;
+				files++;
+				onProgress({ done, total, files, count: todo.length, current: t.path });
+				if (Date.now() - lastSave > 5000) {
+					lastSave = Date.now();
+					await saveState();
+				}
+			} catch (e) {
+				failed ??= e;
+			}
 		}
 	}
 	await Promise.all(Array.from({ length: 8 }, worker));
-	await writeFile(STATE_PATH, new TextEncoder().encode(JSON.stringify(state)));
-	return { downloaded: todo.length, cached: p.tasks.length - todo.length };
+	await saveState();
+	if (failed) throw failed;
+	return { downloaded: todo.length, cached: unique.length - todo.length };
 }

@@ -112,11 +112,18 @@ export function autoEngine(version) {
 	return pickRuntime(version).lwjgl === 3 ? 'wasmgc' : 'default';
 }
 
+// 1.20.5 (released 2024-04-23) shrank the spawn area the integrated server
+// prepares before you can play from 441 chunks to a handful, which is what
+// makes worlds usable on CheerpJ's single thread.
+const SMALL_SPAWN = Date.parse('2024-04-23T00:00:00Z');
+
 /** Short compatibility summary for the UI. */
 export function compatibility(version) {
 	const rt = pickRuntime(version);
 	if (!rt.ok) return { ok: false, level: 'bad', text: rt.reason };
 	if (rt.lwjgl === 2)
 		return { ok: true, level: 'warn', text: 'LWJGL 2: menus work; worlds crash on entry (CheerpJ JIT bug); no sound' };
-	return { ok: true, level: 'warn', text: 'LWJGL 3 (WasmGC): menus work; world generation is very slow (single core)' };
+	if (Date.parse(version.releaseTime) >= SMALL_SPAWN)
+		return { ok: true, level: 'ok', text: 'Playable: worlds load in ~2 min, ~20–30 fps (tested on 1.21.11); no sound yet' };
+	return { ok: true, level: 'warn', text: 'Menus work; new worlds stall while preparing the spawn area (pre-1.20.5 spawn size). Try 1.21+' };
 }

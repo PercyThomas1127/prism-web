@@ -26,9 +26,12 @@ RELAY = {
     # Minecraft account API: no CORS. Carries the user's Xbox/Minecraft tokens, so
     # it is forwarded verbatim and never logged (log lines only show the path).
     "mcapi": "https://api.minecraftservices.com/",
+    # Session server: profile lookups (skins) and joining online servers. Same
+    # handling as mcapi, since joins carry the Minecraft token.
+    "session": "https://sessionserver.mojang.com/",
 }
 # Hosts where the relay forwards auth headers and request bodies.
-API_RELAYS = {"mcapi"}
+API_RELAYS = {"mcapi", "session"}
 SAFE_PATH = re.compile(r"^[A-Za-z0-9._\-/+]+$")
 
 
