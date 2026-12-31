@@ -86,6 +86,9 @@ export function pickRuntime(version, { wasmGC = false } = {}) {
 			lwjgl: 3,
 			label: `LWJGL ${core.v} → ${pick[0]} natives (wasm) + cheerpj-gl3`,
 			libraries: lwjgl3Natives(pick[0], pick[1], modules),
+			// With sounds on, this library name maps to the patched OpenAL
+			// (scripts/patch-openal.py) and pw.web.AudioPump plays its output.
+			audio: { library: `libopenal${pick[1]}.so`, path: `${WASM}openal/libopenal-browser.so` },
 			javaProperties: [
 				// No jemalloc build: drop the jar so LWJGL uses the system allocator.
 				'org.lwjgl.system.allocator=system',
@@ -124,6 +127,6 @@ export function compatibility(version) {
 	if (rt.lwjgl === 2)
 		return { ok: true, level: 'warn', text: 'LWJGL 2: menus work; worlds crash on entry (CheerpJ JIT bug); no sound' };
 	if (Date.parse(version.releaseTime) >= SMALL_SPAWN)
-		return { ok: true, level: 'ok', text: 'Playable: worlds load in ~2 min, ~20–30 fps (tested on 1.21.11); no sound yet' };
+		return { ok: true, level: 'ok', text: 'Playable: normal worlds take ~2½ min to load (superflat ~10 s), ~20–30 fps, sound works (tested on 1.21.11)' };
 	return { ok: true, level: 'warn', text: 'Menus work; new worlds stall while preparing the spawn area (pre-1.20.5 spawn size). Try 1.21+' };
 }

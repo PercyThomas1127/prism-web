@@ -51,6 +51,12 @@ export const DEFAULT_INSTANCE = {
 	java: 'auto', // 'auto' | 8 | 11 | 17 | 21 | 25
 	sounds: false,
 	perfDefaults: true, // write options.txt tuned for the browser on first launch
+	gpu: 'default', // WebGL powerPreference: 'default' | 'high-performance' | 'low-power'
+	window: 'fill', // game window: 'fill' = the whole tab, 'custom' = width x height
+	width: 1280,
+	height: 720,
+	fullscreen: false, // ask for fullscreen with a click before the game window opens
+	joinWorld: '', // Quick Play: open this singleplayer world (folder name) on launch, 1.20+
 	jvmProps: '', // extra -D properties, one per line (key=value)
 	gameArgs: '', // extra game arguments, space separated
 	mods: [], // see modrinth.js modEntry()

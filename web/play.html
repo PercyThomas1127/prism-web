@@ -22,6 +22,8 @@
 			#progress-label { color: var(--muted); font-size: 12px; min-height: 18px; }
 			#log { margin-top: 10px; max-height: 240px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
 			.log-error { color: var(--error); }
+			#start { margin-top: 12px; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #0f0f12; font: inherit; font-weight: 600; cursor: pointer; }
+			#start:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 			.foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
 			.foot a { color: var(--accent); }
 		</style>
@@ -33,6 +35,7 @@
 				<p class="sub" id="subtitle"></p>
 				<progress id="progress" hidden></progress>
 				<div id="progress-label"></div>
+				<button id="start" type="button" hidden>Click to start in fullscreen</button>
 				<div id="log"></div>
 				<p class="foot">
 					Game files come from Mojang and stay in this browser. Runs on

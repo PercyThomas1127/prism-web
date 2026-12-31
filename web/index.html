@@ -144,8 +144,29 @@
 							<option>8</option><option>11</option><option>17</option><option>21</option><option>25</option>
 						</select>
 					</label>
-					<label class="check"><input type="checkbox" id="ed-sounds" /> Download sounds (100–700 MB depending on version)</label>
+					<label class="check"><input type="checkbox" id="ed-sounds" /> Sound <span class="muted small">(downloads 100–700 MB depending on version; plays on 1.13+ with the WasmGC engine, tested on 1.20.1 and 1.21.11; starts once you click or press a key in the game tab)</span></label>
 					<label class="check"><input type="checkbox" id="ed-perf" /> Browser-friendly game options on first launch <span class="muted small">(render distance 2, fast graphics, 30 fps cap)</span></label>
+					<fieldset>
+						<legend>Game window</legend>
+						<label class="check"><input type="radio" name="ed-window" value="fill" /> Fill the tab</label>
+						<label class="check"><input type="radio" name="ed-window" value="custom" /> Fixed size</label>
+						<div class="row" id="ed-size">
+							<label>Width <input id="ed-width" type="number" min="320" max="7680" step="1" /></label>
+							<label>Height <input id="ed-height" type="number" min="240" max="4320" step="1" /></label>
+						</div>
+						<label class="check"><input type="checkbox" id="ed-fullscreen" /> Start in fullscreen <span class="muted small">(the game tab asks for a click first; browsers only allow fullscreen after one)</span></label>
+					</fieldset>
+					<label>Graphics card
+						<select id="ed-gpu">
+							<option value="default">Browser default</option>
+							<option value="high-performance">Prefer the high-performance GPU</option>
+							<option value="low-power">Prefer the low-power GPU</option>
+						</select>
+						<span class="muted small">A hint for computers with two GPUs; browsers may ignore it.</span>
+					</label>
+					<label>Join a world on launch <span class="muted small">(world folder name; 1.20 and newer)</span>
+						<input id="ed-join" type="text" spellcheck="false" placeholder="New World" />
+					</label>
 					<label>Extra Java system properties <span class="muted small">(one key=value per line)</span>
 						<textarea id="ed-jvm" rows="3" spellcheck="false" placeholder="org.lwjgl.util.Debug=true"></textarea>
 					</label>

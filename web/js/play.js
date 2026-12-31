@@ -51,7 +51,25 @@ if (!inst) {
 		log,
 		progress,
 		display: $('display'),
-		beforeRun() {
+		async beforeRun(inst) {
+			if (inst.fullscreen && !document.fullscreenElement) {
+				// Browsers allow fullscreen only from a click in this tab.
+				$('title').textContent = 'Ready';
+				const btn = $('start');
+				btn.hidden = false;
+				btn.focus();
+				await new Promise((resolve) => btn.addEventListener('click', resolve, { once: true }));
+				btn.hidden = true;
+				try {
+					await document.documentElement.requestFullscreen();
+					// Chromium: let Esc reach the game (holding Esc still exits fullscreen).
+					navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+					// Let the layout settle at the new size before the game window is sized.
+					await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+				} catch (e) {
+					log(`Fullscreen was refused (${e?.message ?? e}); starting in the tab`, 'error');
+				}
+			}
 			$('loading').hidden = true;
 			$('display').hidden = false;
 		}

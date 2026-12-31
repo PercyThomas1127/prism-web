@@ -10,9 +10,32 @@ import { performanceOptions } from './options.js';
 import { currentAccount, dashedUUID } from './auth.js';
 import { applyFabric } from './loaders.js';
 import { getSettings, parseJvmProps } from './store.js';
+import { createGameAudio } from './game-audio.js';
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const mb = (n) => (n / 1e6).toFixed(1) + ' MB';
+const BOOT_JAR = '/app/java/prism-web-boot.jar';
+
+/** Whether the version's arguments have Quick Play for singleplayer (1.20+). */
+function supportsQuickPlay(version) {
+	return (version.arguments?.game ?? []).some((a) => typeof a === 'object' && a.rules?.some((r) => r.features?.is_quick_play_singleplayer));
+}
+
+/**
+ * Adds WebGL's powerPreference to the contexts the page creates from now on.
+ * CheerpJ draws with a WebGL2 context on an OffscreenCanvas; this is the
+ * browser's hint for which GPU to use on machines that have two.
+ */
+function preferGPU(powerPreference) {
+	for (const C of [globalThis.OffscreenCanvas, globalThis.HTMLCanvasElement]) {
+		if (!C) continue;
+		const orig = C.prototype.getContext;
+		C.prototype.getContext = function (type, attrs, ...rest) {
+			if (type === 'webgl2' || type === 'webgl') attrs = { ...(attrs ?? {}), powerPreference };
+			return orig.call(this, type, attrs, ...rest);
+		};
+	}
+}
 
 // Offline-mode UUID derived from the name (dev only; signed-in launches use
 // the account's profile UUID).
@@ -78,9 +101,32 @@ export async function launchInstance(inst, ui) {
 
 	const javaProperties = [...runtime.javaProperties, ...(version.loader?.jvmProps ?? []), ...parseJvmProps(inst.jvmProps)];
 	if (p.modPaths.length) javaProperties.push(`fabric.addMods=${p.modPaths.join(':')}`);
-	const mainClass = version.mainClass;
+	let mainClass = version.mainClass;
+	const preArgs = [];
+	const natives = {};
+	const classpath = [...p.classpath];
+	if (inst.sounds && runtime.audio && !wasmGC) {
+		// Tested: on the default engine the pump renders only a block every few
+		// seconds, so the game would play in stutters.
+		log('Sound needs the WasmGC engine; playing silently (set the engine to Automatic or WasmGC)', 'error');
+	} else if (inst.sounds && runtime.audio) {
+		// Sound: the patched OpenAL gives the game a loopback device, and
+		// pw.web.Boot starts a thread that plays it through Web Audio.
+		runtime.libraries[runtime.audio.library] = runtime.audio.path;
+		const audio = createGameAudio();
+		Object.assign(natives, audio.natives);
+		globalThis.gameAudioState = audio.state; // for the console / tests
+		javaProperties.push('pw.audio=true');
+		classpath.unshift(BOOT_JAR);
+		preArgs.push(mainClass);
+		mainClass = 'pw.web.Boot';
+	}
 
-	await cheerpjInit({ version: runtime.java, wasmGC, enableX11: true, libraries: runtime.libraries, javaProperties, status: 'none' });
+	if (inst.gpu && inst.gpu !== 'default') {
+		preferGPU(inst.gpu);
+		log(`Asking the browser for the ${inst.gpu === 'low-power' ? 'low-power' : 'high-performance'} GPU`);
+	}
+	await cheerpjInit({ version: runtime.java, wasmGC, enableX11: true, libraries: runtime.libraries, javaProperties, natives, status: 'none' });
 
 	if (p.skippedSounds) log(`Skipping ${mb(p.skippedSounds)} of sound assets (enable sounds in the instance settings)`);
 	if (mods.length) log(`${p.modPaths.length} of ${mods.length} mods enabled`);
@@ -115,15 +161,43 @@ export async function launchInstance(inst, ui) {
 		user_type: who.userType,
 		version_type: version.type
 	};
-	const args = gameArguments(version, vars, { is_demo_user: who.demo });
+	const features = { is_demo_user: who.demo };
+	const world = inst.joinWorld?.trim();
+	if (world) {
+		if (/(^|\s)--quickPlay/.test(inst.gameArgs)) {
+			// Two quick-play options make the game crash while parsing arguments.
+			log(`Not joining "${world}": the extra game arguments already have a --quickPlay option`, 'error');
+		} else if (supportsQuickPlay(version)) {
+			features.is_quick_play_singleplayer = true;
+			vars.quickPlaySingleplayer = world;
+			log(`Joining world "${world}" on launch`);
+		} else {
+			log(`"Join a world on launch" needs Minecraft 1.20 or newer; ignoring it for ${inst.version}`, 'error');
+		}
+	}
+	const args = gameArguments(version, vars, features);
 	if (inst.gameArgs.trim()) args.push(...inst.gameArgs.trim().split(/\s+/));
 
-	ui.beforeRun?.();
-	// Size the virtual X screen and the game window to the page.
-	const w = ui.display.clientWidth;
-	const h = ui.display.clientHeight;
+	// play.js shows the game area here (and for fullscreen, waits for a click
+	// and enters fullscreen), so measure the display only afterwards.
+	await ui.beforeRun?.(inst);
+	// The game window can't be resized later, so its size is fixed here: the
+	// whole page, or the instance's fixed size centred in it.
+	let w = ui.display.clientWidth;
+	let h = ui.display.clientHeight;
+	if (inst.window === 'custom') {
+		w = inst.width;
+		h = inst.height;
+		Object.assign(ui.display.style, {
+			inset: 'auto',
+			left: `${Math.max(0, Math.floor((ui.display.clientWidth - w) / 2))}px`,
+			top: `${Math.max(0, Math.floor((ui.display.clientHeight - h) / 2))}px`,
+			width: `${w}px`,
+			height: `${h}px`
+		});
+	}
 	await cheerpjCreateDisplay(w, h, ui.display);
 	args.push('--width', String(w), '--height', String(h));
-	log(`Launching ${mainClass}`);
-	return cheerpjRunMain(mainClass, p.classpath.join(':'), ...args);
+	log(`Launching ${preArgs[0] ?? mainClass}${preArgs.length ? ' (with browser audio)' : ''}`);
+	return cheerpjRunMain(mainClass, classpath.join(':'), ...preArgs, ...args);
 }

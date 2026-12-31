@@ -316,6 +316,13 @@ function openEdit(id, tab = 'version') {
 	$('ed-java').value = String(inst.java);
 	$('ed-sounds').checked = inst.sounds;
 	$('ed-perf').checked = inst.perfDefaults !== false;
+	document.querySelector(`input[name="ed-window"][value="${inst.window}"]`).checked = true;
+	$('ed-width').value = inst.width;
+	$('ed-height').value = inst.height;
+	$('ed-size').hidden = inst.window !== 'custom';
+	$('ed-fullscreen').checked = inst.fullscreen;
+	$('ed-gpu').value = inst.gpu;
+	$('ed-join').value = inst.joinWorld;
 	$('ed-jvm').value = inst.jvmProps;
 	$('ed-args').value = inst.gameArgs;
 	refreshLoader();
@@ -345,6 +352,28 @@ $('ed-engine').addEventListener('change', (e) => save({ engine: e.target.value }
 $('ed-java').addEventListener('change', (e) => save({ java: e.target.value === 'auto' ? 'auto' : Number(e.target.value) }));
 $('ed-sounds').addEventListener('change', (e) => save({ sounds: e.target.checked }));
 $('ed-perf').addEventListener('change', (e) => save({ perfDefaults: e.target.checked }));
+for (const r of document.querySelectorAll('input[name="ed-window"]'))
+	r.addEventListener('change', () => {
+		save({ window: r.value });
+		$('ed-size').hidden = r.value !== 'custom';
+	});
+const clampInt = (v, lo, hi, dflt) => {
+	const n = Math.round(Number(v));
+	return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+};
+$('ed-width').addEventListener('change', (e) => {
+	const width = clampInt(e.target.value, 320, 7680, 1280);
+	e.target.value = width;
+	save({ width });
+});
+$('ed-height').addEventListener('change', (e) => {
+	const height = clampInt(e.target.value, 240, 4320, 720);
+	e.target.value = height;
+	save({ height });
+});
+$('ed-fullscreen').addEventListener('change', (e) => save({ fullscreen: e.target.checked }));
+$('ed-gpu').addEventListener('change', (e) => save({ gpu: e.target.value }));
+$('ed-join').addEventListener('change', (e) => save({ joinWorld: e.target.value.trim() }));
 $('ed-jvm').addEventListener('change', (e) => save({ jvmProps: e.target.value }));
 $('ed-args').addEventListener('change', (e) => save({ gameArgs: e.target.value }));
 

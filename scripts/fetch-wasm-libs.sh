@@ -18,4 +18,14 @@ for d in lwjgl2 gl4es gl3 openal glfw x11 freetype lwjgl-3.2.2 lwjgl-3.3.2 lwjgl
 	cp -r "$TMP/libs/$d" "$DEST/$d"
 done
 cp "$TMP/libs/README.md" "$DEST/README.upstream.md"
+
+# OpenAL Soft as shipped can't run its mixer on CheerpJ and has no playback
+# backend; scripts/patch-openal.py fixes both (see that script). The patch was
+# made and tested against this exact build.
+TESTED_OPENAL=bd3a0a5d6192116c2e165b1095f55c21a8f72f491e13c45179748612778c25c1
+got=$(sha256sum "$DEST/openal/libopenal.so" | cut -d' ' -f1)
+if [ "$got" != "$TESTED_OPENAL" ]; then
+	echo "Warning: libopenal.so differs from the build the audio patch was tested with ($got)" >&2
+fi
+python3 "$ROOT/scripts/patch-openal.py" "$DEST/openal/libopenal.so" "$DEST/openal/libopenal-browser.so"
 echo "Fetched cheerpj-wasm-libs ($BRANCH, $(git -C "$TMP/libs" rev-parse --short HEAD)) into web/wasm-libs/"
